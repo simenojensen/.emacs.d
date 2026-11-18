@@ -491,13 +491,22 @@
 
 (use-package python
   :straight (:type built-in)
+  :preface
+  (defun my/python-format-on-save ()
+    "Organize imports and format Python when the LSP server supports it."
+    (when (bound-and-true-p lsp-mode)
+      (when (lsp-feature? "textDocument/codeAction")
+        (lsp-organize-imports))
+      (when (lsp-feature? "textDocument/formatting")
+        (lsp-format-buffer))))
+  (defun my/python-setup-save-hook ()
+    "Install buffer-local Python formatting."
+    (add-hook 'before-save-hook #'my/python-format-on-save nil t))
   :init
   (setq python-indent-guess-indent-offset-verbose nil)
   (setq python-indent-offset 4)
   :hook
-  (python-mode . (lambda()
-                   (add-hook 'before-save-hook #'lsp-format-buffer t t)
-                   (add-hook 'before-save-hook #'lsp-organize-imports t t))))
+  (python-mode . my/python-setup-save-hook))
 
 (use-package conda
   :preface

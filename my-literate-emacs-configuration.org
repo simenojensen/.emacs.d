@@ -784,14 +784,38 @@ Some python settings.
 #+begin_src emacs-lisp :tangle init.el
   (use-package python
     :straight (:type built-in)
+    :preface
+    (defun my/python-format-on-save ()
+      "Organize imports and format Python when the LSP server supports it."
+      (when (bound-and-true-p lsp-mode)
+        (when (lsp-feature? "textDocument/codeAction")
+          (lsp-organize-imports))
+        (when (lsp-feature? "textDocument/formatting")
+          (lsp-format-buffer))))
+    (defun my/python-setup-save-hook ()
+      "Install buffer-local Python formatting."
+      (add-hook 'before-save-hook #'my/python-format-on-save nil t))
     :init
     (setq python-indent-guess-indent-offset-verbose nil)
     (setq python-indent-offset 4)
     :hook
-    (python-mode . (lambda()
-                     (add-hook 'before-save-hook #'lsp-format-buffer t t)
-                     (add-hook 'before-save-hook #'lsp-organize-imports t t))))
+    (python-mode . my/python-setup-save-hook))
 #+end_src
+
+Formatting and import organization use Ruff through =lsp-mode=.  The save hook
+checks server capabilities so that saving still works while a server is starting
+or formatting is unavailable.
+
+If formatting stops with =documentFormattingProvider=:
+1. Run =M-x lsp-describe-session= and check that Ruff is connected.
+2. In the Python buffer, evaluate =(lsp-feature? "textDocument/formatting")=
+   with =M-:=.  A non-nil result means formatting is available.
+3. Check =*Messages*= for =Error processing message= and missing directories.
+   Deleted folders saved in the LSP session can interrupt file watcher
+   registration and prevent Ruff's formatting capabilities from registering.
+   Remove those references with =M-x lsp-workspace-folders-remove=.
+4. Run =M-x lsp-workspace-restart=, select Ruff, then try
+   =M-x lsp-format-buffer= and save again.
 
 ** =conda=
 
