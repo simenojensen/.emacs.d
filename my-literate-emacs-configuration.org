@@ -720,7 +720,8 @@ Flycheck is a modern on-the-fly syntax checking extension for GNU Emacs, intende
   (use-package lsp-mode
     :diminish
     :init
-    (setq lsp-keymap-prefix "C-c l")
+    (setq lsp-keymap-prefix "C-c l"
+          lsp-ruff-multi-root nil)
     :bind
     (:map lsp-mode-map
           ("M-;" . lsp-rename))
@@ -730,7 +731,8 @@ Flycheck is a modern on-the-fly syntax checking extension for GNU Emacs, intende
     :config
     (setq lsp-diagnostics-provider :flycheck)
     ;; (setq flycheck-checker 'python-ruff)
-    )
+    ;; lsp-mode can reuse saved Ruff roots even in single-root mode.
+    (remhash 'ruff (lsp-session-server-id->folders (lsp-session))))
 
   (use-package lsp-ui
     :bind
@@ -827,7 +829,9 @@ Some python settings.
 
 Formatting and import organization use Ruff through =lsp-mode=.  The save hook
 checks server capabilities so that saving still works while a server is starting
-or formatting is unavailable.
+or formatting is unavailable. Ruff runs one language server per project. At
+startup Emacs clears Ruff's saved workspace roots so deleted checkouts cannot
+interrupt file watcher registration for the current project.
 
 If formatting stops with =documentFormattingProvider=:
 1. Run =M-x lsp-describe-session= and check that Ruff is connected.
@@ -842,8 +846,9 @@ If formatting stops with =documentFormattingProvider=:
 
 ** Project Python with uv
 
-Run ~uv sync~ in a uv project to create its ~.venv~. Open or revisit a
-Python buffer after syncing to make ~M-x run-python~ use that interpreter.
+Run ~uv sync --locked~ in each checkout of a uv project with a lockfile to
+create its ~.venv~. Open or revisit a Python buffer after syncing to make
+~M-x run-python~ use that interpreter.
 Pyright starts a separate server for each workspace, preferring the
 project's ~.venv/bin/pyright-langserver~ and Python interpreter when available.
 

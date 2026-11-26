@@ -440,7 +440,8 @@
 (use-package lsp-mode
   :diminish
   :init
-  (setq lsp-keymap-prefix "C-c l")
+  (setq lsp-keymap-prefix "C-c l"
+        lsp-ruff-multi-root nil)
   :bind
   (:map lsp-mode-map
         ("M-;" . lsp-rename))
@@ -450,7 +451,8 @@
   :config
   (setq lsp-diagnostics-provider :flycheck)
   ;; (setq flycheck-checker 'python-ruff)
-  )
+  ;; lsp-mode can reuse saved Ruff roots even in single-root mode.
+  (remhash 'ruff (lsp-session-server-id->folders (lsp-session))))
 
 (use-package lsp-ui
   :bind
