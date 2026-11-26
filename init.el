@@ -191,7 +191,6 @@
          :config
          (setq shell-file-name "/opt/homebrew/bin/zsh") ;; Let emacs know which shell to use.
          (setq exec-path-from-shell-variables  '("PATH" "R_HOME" "MANPATH" "VIRTUAL_ENV" "PKG_CONFIG_PATH" "GOPATH"))
-         (setenv "PYTHONPATH" "/Applications/QGIS.app/Contents/Resources/python:/Applications/QGIS.app/Contents/Resources/python/plugins")
          (exec-path-from-shell-initialize))
        )
       ((eq system-type 'windows-nt)
@@ -446,7 +445,7 @@
   (:map lsp-mode-map
         ("M-;" . lsp-rename))
   :hook
-  ((python-mode . lsp)
+  (((python-mode python-ts-mode) . lsp)
    (lsp-mode . lsp-enable-which-key-integration))
   :config
   (setq lsp-diagnostics-provider :flycheck)
@@ -489,6 +488,22 @@
   (blamer-min-offset 70)
   (blamer-view 'overlay))
 
+(defun my/python-project-interpreter ()
+  "Return the Python executable in the nearest local project .venv."
+  (unless (file-remote-p default-directory)
+    (when-let* ((root (locate-dominating-file default-directory ".venv/bin/python"))
+                (python (expand-file-name ".venv/bin/python" root)))
+      (when (file-executable-p python)
+        python))))
+
+(defun my/python-project-tool (name)
+  "Find NAME in the current project's .venv/bin, then on PATH."
+  (or (when-let* ((python (my/python-project-interpreter))
+                 (tool (expand-file-name name (file-name-directory python))))
+        (when (file-executable-p tool)
+          tool))
+      (executable-find name)))
+
 (use-package python
   :straight (:type built-in)
   :preface
@@ -502,53 +517,31 @@
   (defun my/python-setup-save-hook ()
     "Install buffer-local Python formatting."
     (add-hook 'before-save-hook #'my/python-format-on-save nil t))
+  (defun my/python-setup-project-repl ()
+    "Use the project's virtual environment for the Python REPL."
+    (when-let* ((python (my/python-project-interpreter)))
+      (setq-local python-shell-interpreter python
+                  python-shell-virtualenv-root
+                  (file-name-directory (directory-file-name
+                                        (file-name-directory python))))))
   :init
   (setq python-indent-guess-indent-offset-verbose nil)
   (setq python-indent-offset 4)
   :hook
-  (python-mode . my/python-setup-save-hook))
-
-(use-package conda
-  :preface
-  (defun my-conda-activate-databricks ()
-    (let ((target "/opt/homebrew/Caskroom/miniconda/base/envs/sparky"))
-      (unless (equal (directory-file-name
-                      (or (getenv "CONDA_PREFIX") ""))
-                     target)
-        (conda-env-activate-path target))))
-  :init
-  (setq conda-env-home-directory "/opt/homebrew/Caskroom/miniconda/base/"
-        conda-anaconda-home "/opt/homebrew/Caskroom/miniconda/base/")
-  :hook
-  (python-mode . my-conda-activate-databricks))
-
-;; (defun my/conda-python-path ()
-;;   "Return the path to the Python executable for the current Conda environment."
-;;   (when (and (boundp 'conda-env-current-path) conda-env-current-path)
-;;     (let ((conda-python-path (concat conda-env-current-path "bin/python")))
-;;       (when (file-executable-p conda-python-path)
-;;         conda-python-path))))
-
-(defun my/conda-python-path ()
-  "Return Python from the currently active Conda environment."
-  (when (and (boundp 'conda-env-current-path)
-             conda-env-current-path)
-    (let ((python
-           (expand-file-name
-            "bin/python"
-            (file-name-as-directory conda-env-current-path))))
-      (when (file-executable-p python)
-        python))))
-
-
+  (((python-mode python-ts-mode) . my/python-setup-save-hook)
+   ((python-mode python-ts-mode) . my/python-setup-project-repl)))
 
 (use-package lsp-pyright
-  :after conda
+  :init
+  (setq lsp-pyright-multi-root nil)
   :config
-  ;; (setq lsp-pyright-python-executable-cmd "/opt/homebrew/Caskroom/miniconda/base/envs/py3/bin/python")
-  ;; (setq lsp-pyright-venv-path "/opt/homebrew/Caskroom/miniconda/base/envs/")
-  ;; (setq lsp-pyright-venv-directory "/opt/homebrew/Caskroom/miniconda/base/envs/")
-  (add-to-list 'lsp-pyright-python-search-functions #'my/conda-python-path))
+  (setq lsp-pyright-python-executable-cmd "python3")
+  (add-to-list 'lsp-pyright-python-search-functions #'my/python-project-interpreter)
+  (let ((server (concat lsp-pyright-langserver-command "-langserver")))
+    (lsp-dependency 'pyright
+                    (list :system (lambda () (or (my/python-project-tool server) server)))
+                    (list :npm :package lsp-pyright-langserver-command :path server)))
+  (remhash 'pyright (lsp-session-server-id->folders (lsp-session))))
 
 (use-package jupyter
   :diminish
@@ -1170,4 +1163,13 @@
   :straight (:type built-in)
   :config
   (setq tramp-default-method "ssh")
+  )
+
+(use-package agent-shell
+  :bind (("C-c A" . agent-shell-openai-start-codex))
+  :init
+  (setq agent-shell-openai-default-model-id "gpt-6.2-sol")
+  (setq agent-shell-openai-default-config-options
+        '(("reasoning_effort" . "medium")
+          ("fast-mode" . "on")))
   )
