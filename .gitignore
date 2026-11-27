@@ -24,3 +24,5 @@ recentf
 snippets/
 eln-cache/
 tree-sitter/
+
+/agent/history

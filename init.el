@@ -332,6 +332,8 @@
   :hook
   (dired-mode . all-the-icons-dired-mode))
 
+(use-package posframe :defer t)
+
 (use-package ace-window
   :bind
   ("C-x C-o" . ace-window)
@@ -339,7 +341,13 @@
   :init
   (custom-set-faces
    '(aw-leading-char-face
-     ((t (:inherit fixed-pitch :height 4.0 :foreground "firebrick3"))))))
+     ((t (:inherit fixed-pitch :height 4.0 :foreground "firebrick3")))))
+  :config
+  ;; Keep window numbers separate from buffer overlays such as chat labels.
+  (when (and (require 'posframe nil t)
+             (posframe-workable-p))
+    (require 'ace-window-posframe)
+    (ace-window-posframe-mode 1)))
 
 (winner-mode 1)
 
@@ -1170,6 +1178,7 @@
 (use-package agent-shell
   :bind (("C-c A" . agent-shell-openai-start-codex))
   :init
+  (setq agent-shell-header-style 'text)
   (setq agent-shell-openai-default-model-id "gpt-6.2-sol")
   (setq agent-shell-openai-default-config-options
         '(("reasoning_effort" . "medium")
