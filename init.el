@@ -1176,10 +1176,11 @@
   )
 
 (use-package agent-shell
-  :bind (("C-c A" . agent-shell-openai-start-codex))
+  :bind (("C-c A" . agent-shell-anthropic-start-claude-code))
   :init
   (setq agent-shell-header-style 'text)
   (setq agent-shell-openai-default-model-id "gpt-6.2-sol")
+  (setq agent-shell-anthropic-default-model-id "claude-opus-5-5")
   (setq agent-shell-openai-default-config-options
         '(("reasoning_effort" . "medium")
           ("fast-mode" . "on")))
